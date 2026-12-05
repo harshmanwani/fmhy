@@ -34,12 +34,37 @@ import Feedback from './components/Feedback.vue'
 
 import 'floating-vue/dist/style.css'
 
+import CriticalBadge from './components/CriticalBadge.vue'
 import GradientCard from './components/GradientCard.vue'
 import LinkCard from './components/LinkCard.vue'
 import LinkInline from './components/LinkInline.vue'
 import Tag from './components/Tag.vue'
 import Tooltip from './components/Tooltip.vue'
 import VideoFrame from './components/VideoFrame.vue'
+
+const removalDateFormat = new Intl.DateTimeFormat('en-US', {
+  dateStyle: 'long',
+  timeZone: 'UTC'
+})
+
+function removedDateTooltip(date: string): string {
+  const removedAt = new Date(`${date}T00:00:00Z`)
+  const now = new Date()
+  const today = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate()
+  )
+  const days = Math.round((today - removedAt.getTime()) / 86_400_000)
+  const relative =
+    days === 0
+      ? 'Today'
+      : days > 0
+        ? `${days} day${days === 1 ? '' : 's'} ago`
+        : `In ${-days} day${days === -1 ? '' : 's'}`
+
+  return `<strong>${relative}</strong><br><time datetime="${date}">${removalDateFormat.format(removedAt)}</time>`
+}
 
 const applySeasonalBranding = () => {
   const month = new Date().getMonth()
@@ -97,7 +122,14 @@ export default {
     app.component('Tag', Tag)
     app.component('Post', Post)
     app.component('Feedback', Feedback)
+    app.component('CriticalBadge', CriticalBadge)
     app.component('Tooltip', Tooltip)
+    app.config.globalProperties.$removedDateTooltip = removedDateTooltip
+    app.config.globalProperties.$removedDateTriggers =
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(hover: hover)').matches
+        ? ['click']
+        : ['hover', 'focus']
     loadProgress(router)
 
     if (typeof window !== 'undefined') {
