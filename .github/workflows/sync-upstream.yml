@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout your fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
@@ -39,7 +39,21 @@ jobs:
           git diff --cached --quiet || git commit -m "Normalize line endings"
 
           before_merge="$(git rev-parse HEAD)"
-          git merge FETCH_HEAD -m "Sync from upstream"
+
+          # Upstream wins any conflicting hunk (-X theirs); fork-only changes that
+          # do not overlap upstream edits (branding in shared.ts) are kept.
+          # Conflicts -X cannot settle (modify/delete, add/add) also follow upstream.
+          if ! git merge -X theirs FETCH_HEAD -m "Sync from upstream"; then
+            git diff --name-only --diff-filter=U -z | while IFS= read -r -d '' f; do
+              if git cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then
+                git checkout FETCH_HEAD -- "$f"
+                git add -- "$f"
+              else
+                git rm -q -- "$f"
+              fi
+            done
+            git commit --no-edit
+          fi
 
           # GITHUB_TOKEN cannot push creates/updates under .github/workflows/*
           # (needs classic PAT `workflow` scope). Keep the fork's workflow tree so
